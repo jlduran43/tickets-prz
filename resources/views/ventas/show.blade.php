@@ -67,7 +67,7 @@
                                     Correo
                                 </strong>
 
-                                <div>
+                                <div class="text-break">
                                     {{ $venta->correo }}
                                 </div>
 
@@ -144,17 +144,16 @@
 
                         </div>
 
-
                         {{-- MENSAJE --}}
                         <div class="alert alert-success mt-4 mb-0">
 
-                            <div class="d-flex gap-3">
+                            <div class="d-flex gap-3 align-items-start">
 
-                                <div>
+                                <div class="flex-shrink-0">
                                     <i class="bi bi-envelope-check fs-4"></i>
                                 </div>
 
-                                <div>
+                                <div class="flex-grow-1" style="min-width: 0;">
 
                                     <strong>
                                         ¡Todo listo!
@@ -164,12 +163,11 @@
 
                                         Hemos enviado tu ticket vehicular al correo:
 
-                                        <strong>
+                                        <strong class="d-block text-break mt-1">
                                             {{ $venta->correo }}
                                         </strong>
 
                                     </div>
-
 
                                     <div class="mt-3">
 
@@ -182,7 +180,6 @@
                                         y puede ser utilizado una sola vez.
 
                                     </div>
-
 
                                     <div class="mt-2">
 
@@ -197,60 +194,41 @@
 
                         </div>
 
+                        {{-- FINALIZAR --}}
+                        <div class="col-12 col-md-6">
 
-                        {{-- ACCIONES --}}
-                        <div class="row g-2 mt-4">
+                            <a href="{{ route('ventas.create') }}" class="btn btn-success w-100 py-2">
 
+                                <i class="bi bi-check2-circle me-2"></i>
 
-                            {{-- MIS TICKETS --}}
-                            <div class="col-12 col-md-6">
+                                Finalizar
 
-                                <a href="{{ route('tickets.index') }}" class="btn btn-outline-success w-100 py-2">
-
-                                    <i class="bi bi-ticket-perforated me-2"></i>
-
-                                    Ver mis tickets
-
-                                </a>
-
-                            </div>
-
-
-                            {{-- FINALIZAR --}}
-                            <div class="col-12 col-md-6">
-
-                                <a href="{{ route('ventas.create') }}" class="btn btn-success w-100 py-2">
-
-                                    <i class="bi bi-check2-circle me-2"></i>
-
-                                    Finalizar
-
-                                </a>
-
-                            </div>
-
-
-                        </div>
-
-
-                        {{-- TEXTO INFERIOR --}}
-                        <div class="text-center text-muted small mt-4">
-
-                            <i class="bi bi-shield-check me-1"></i>
-
-                            Presenta el código QR de tu ticket
-                            al momento de ingresar al parque.
+                            </a>
 
                         </div>
 
 
                     </div>
 
+
+                    {{-- TEXTO INFERIOR --}}
+                    <div class="text-center text-muted small mt-4">
+
+                        <i class="bi bi-shield-check me-1"></i>
+
+                        Presenta el código QR de tu ticket
+                        al momento de ingresar al parque.
+
+                    </div>
+
+
                 </div>
 
             </div>
 
         </div>
+
+    </div>
 
     </div>
 @endsection
