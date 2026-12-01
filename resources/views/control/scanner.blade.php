@@ -535,7 +535,7 @@
 
                 <div class="row g-3">
 
-                    <div class="card mt-4">
+                    <div class="card mt-4 d-none">
                         <div class="card-body">
 
                             <h5 class="card-title">
