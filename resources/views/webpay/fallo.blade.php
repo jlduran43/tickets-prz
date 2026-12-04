@@ -26,9 +26,17 @@
                         @endif
 
 
-                        <a href="{{ route('webpay.iniciar', $venta) }}" class="btn btn-success mt-3">
-                            Intentar nuevamente
-                        </a>
+                        @if ($venta?->exists)
+                            <a href="{{ route('webpay.iniciar', $venta) }}" class="btn btn-success mt-3">
+                                {{ $venta->estado === 'PENDIENTE_PAGO' && $venta->webpay_token
+                                    ? 'Consultar estado del pago'
+                                    : 'Intentar nuevamente' }}
+                            </a>
+                        @else
+                            <a href="{{ route('ventas.create') }}" class="btn btn-success mt-3">
+                                Volver a la compra
+                            </a>
+                        @endif
 
                     </div>
 

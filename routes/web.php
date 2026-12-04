@@ -409,7 +409,7 @@ Route::middleware([
 
     Route::get(
         '/webpay/exito/{venta}',
-        [WebpayController::class, 'exito']
+        [VentaController::class, 'show']
     )->name('webpay.exito');
 
     Route::get(

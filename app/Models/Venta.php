@@ -26,6 +26,7 @@ class Venta extends Model
         'webpay_buy_order',
         'webpay_session_id',
         'webpay_token',
+        'webpay_intentos_anteriores',
         'webpay_authorization_code',
         'webpay_response_code',
         'webpay_payment_type_code',
@@ -38,7 +39,10 @@ class Venta extends Model
         'checkout_token',
     ];
 
+    protected $hidden = ['webpay_intentos_anteriores'];
+
     protected $casts = [
+        'webpay_intentos_anteriores' => 'array',
         'vigente_hasta' => 'datetime',
         'pagada_at' => 'datetime',
         'ticket_enviado_at' => 'datetime',

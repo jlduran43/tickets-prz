@@ -4,186 +4,97 @@ namespace App\Http\Controllers;
 
 use App\Models\Venta;
 use App\Services\WebpayService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use App\Mail\TicketCompradoMail;
 use Illuminate\Support\Facades\Mail;
 
 class WebpayController extends Controller
 {
-    public function iniciar(Venta $venta, WebpayService $webpayService)
+    public function iniciar(Venta $venta, WebpayService $webpayService): RedirectResponse|View
     {
-        /*
-        |--------------------------------------------------------------------------
-        | Si ya está pagada, no permitir otro intento
-        |--------------------------------------------------------------------------
-        */
+        abort_unless($venta->cliente_id === auth()->user()->cliente?->id, 403);
 
-        if ($venta->estado === 'PAGADA') 
-        {
-            return redirect() -> route('ventas.show', $venta);
-        }
+        try {
+            $response = DB::transaction(function () use ($venta, $webpayService) {
+                $venta->refreshForUpdate();
 
-        /*
-        |--------------------------------------------------------------------------
-        | Solo permitir estados que puedan iniciar/reintentar pago
-        |--------------------------------------------------------------------------
-        */
+                if ($venta->estado === 'PAGADA' ||
+                    ($venta->estado === 'PENDIENTE_PAGO' && filled($venta->webpay_token))) {
+                    return null;
+                }
 
-        if (!in_array(
-            $venta->estado,
-            [
-                'PENDIENTE_PAGO',
-                'FALLIDA',
-            ]
-        )) 
-        {
-            return redirect()
-                ->route('webpay.fallo', $venta)
-                ->with('error', 'Esta venta no puede iniciar un nuevo intento de pago.');
-        }
+                if (!in_array($venta->estado, ['PENDIENTE_PAGO', 'FALLIDA'], true)) {
+                    return redirect()->route('webpay.fallo', $venta)
+                        ->with('error', 'Esta venta no puede iniciar un nuevo intento de pago.');
+                }
 
-        try 
-        {
-            /*
-            |--------------------------------------------------------------------------
-            | Preparar venta para un nuevo intento
-            |--------------------------------------------------------------------------
-            |
-            | Si venía FALLIDA, vuelve a PENDIENTE_PAGO.
-            | También limpiamos los datos del intento anterior.
-            |
-            */
+                $intentos = $venta->webpay_intentos_anteriores ?? [];
+                if (filled($venta->webpay_token)) {
+                    $intentos[] = [
+                        'token' => $venta->webpay_token,
+                        'orden' => $venta->webpay_buy_order,
+                        'sesion' => $venta->webpay_session_id,
+                        'codigo_respuesta' => $venta->webpay_response_code,
+                    ];
+                }
 
-            $venta->update([
-
-                'estado' => 'PENDIENTE_PAGO',
-                'webpay_token' => null,
-                'webpay_authorization_code' => null,
-                'webpay_response_code' => null,
-                'webpay_payment_type_code' => null,
-                'webpay_card_number' => null,
-
-            ]);
-
-            /*
-            |--------------------------------------------------------------------------
-            | Generar datos únicos para Webpay
-            |--------------------------------------------------------------------------
-            */
-
-            $buyOrder = 'TCK-' . $venta->id . '-' . now()->format('YmdHis');
-            $sessionId = 'SES-' . $venta->id . '-' . \Illuminate\Support\Str::random(8);
-
-            /*
-            |--------------------------------------------------------------------------
-            | Guardar datos del nuevo intento
-            |--------------------------------------------------------------------------
-            */
-
-            $venta->update([
-
-                'webpay_buy_order' => $buyOrder,
-                'webpay_session_id' => $sessionId,
-
-            ]);
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | URL de retorno
-            |--------------------------------------------------------------------------
-            */
-
-            $returnUrl = route('webpay.retorno');
-
-            Log::info(
-                'Iniciando Webpay',
-                [
-                    'venta_id' => $venta->id,
-                    'buy_order' => $buyOrder,
-                    'session_id' => $sessionId,
-                    'total' => $venta->total,
-                    'return_url' => $returnUrl,
-                ]
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Crear transacción en Webpay
-            |--------------------------------------------------------------------------
-            */
-
-            $response = $webpayService
-                ->transaction()
-                ->create(
-
-                    $buyOrder,
-                    $sessionId,
+                $orden = 'TCK-' . Str::random(22);
+                $sesion = 'SES-' . $venta->id . '-' . Str::random(8);
+                $response = $webpayService->transaction()->create(
+                    $orden,
+                    $sesion,
                     $venta->total,
-                    $returnUrl
-
+                    route('webpay.retorno'),
                 );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Guardar token entregado por Webpay
-            |--------------------------------------------------------------------------
-            */
+                $venta->update([
+                    'estado' => 'PENDIENTE_PAGO',
+                    'webpay_buy_order' => $orden,
+                    'webpay_session_id' => $sesion,
+                    'webpay_token' => $response->getToken(),
+                    'webpay_intentos_anteriores' => $intentos,
+                    'webpay_authorization_code' => null,
+                    'webpay_response_code' => null,
+                    'webpay_payment_type_code' => null,
+                    'webpay_card_number' => null,
+                ]);
 
-            $venta->update([
-
-                'webpay_token' => $response->getToken(),
-
+                return view('webpay.redirect', [
+                    'url' => $response->getUrl(),
+                    'token' => $response->getToken(),
+                ]);
+            });
+        } catch (\Throwable $e) {
+            Log::error('Error iniciando Webpay', [
+                'venta_id' => $venta->id,
+                'error' => $e->getMessage(),
             ]);
 
-
-            Log::info(
-                'Webpay iniciado correctamente',
-                [
-                    'venta_id' => $venta->id,
-                    'token' => $response->getToken(),
-                    'url' => $response->getUrl(),
-                ]
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Redirigir a Webpay
-            |--------------------------------------------------------------------------
-            */
-
-            return view(
-                'webpay.redirect',
-                [
-                    'url' => $response->getUrl(),
-                    'token' => $response->getToken(),
-                ]
-            );
-        } catch (\Throwable $e) 
-        {
-            Log::error(
-                'Error iniciando Webpay',
-                [
-                    'venta_id' => $venta->id,
-                    'error' => $e->getMessage(),
-                    'archivo' => $e->getFile(),
-                    'linea' => $e->getLine(),
-                ]
-            );
-
-
-            return redirect()
-                ->route('webpay.fallo', $venta)
+            return redirect()->route('webpay.fallo', $venta)
                 ->with('error', 'No fue posible iniciar el pago.');
         }
+
+        if ($response !== null) {
+            return $response;
+        }
+
+        if ($venta->estado === 'PAGADA') {
+            return redirect()->route('ventas.show', $venta);
+        }
+
+        return $this->procesarRetorno($venta, $venta->webpay_token, $webpayService, confirmar: false);
     }
 
-    public function retorno(Request $request, WebpayService $webpayService)
+    public function retorno(Request $request, WebpayService $webpayService): RedirectResponse
     {
-        $token = $request->input('token_ws');
-
-        if (!$token) 
+        $tokenConfirmacion = $request->input('token_ws');
+        $token = $tokenConfirmacion ?? $request->input('TBK_TOKEN');
+        if (!is_string($token) || $token === '')
         {
             return redirect()
                 ->route('ventas.create')
@@ -199,6 +110,15 @@ class WebpayController extends Controller
                 ->with('error', 'No encontramos la venta asociada al pago.');
         }
 
+        return $this->procesarRetorno($venta, $token, $webpayService, confirmar: $token === $tokenConfirmacion);
+    }
+
+    private function procesarRetorno(
+        Venta $venta,
+        string $token,
+        WebpayService $webpayService,
+        bool $confirmar,
+    ): RedirectResponse {
         if ($venta->estado === 'PAGADA') 
         {
             return redirect()->route('ventas.show', $venta);
@@ -212,43 +132,18 @@ class WebpayController extends Controller
 
         try 
         {
-            $response = $transaccion->commit($token);
+            $response = $confirmar ? $transaccion->commit($token) : $transaccion->status($token);
         } catch (\Throwable $e) 
         {
-            Log::warning('Webpay: error en commit', [
+            Log::error('Webpay: no fue posible recuperar estado', [
                 'venta_id' => $venta->id,
                 'error' => $e->getMessage(),
             ]);
 
-            /*
-            * 2. Consultar el estado, sin repetir commit.
-            */
-
-            try 
-            {
-                $response = $transaccion->status($token);
-
-                Log::info('Webpay: recuperación por status', [
-                    'venta_id' => $venta->id,
-                    'status' => $response->getStatus(),
-                ]);
-            } catch (\Throwable $consultaError) 
-            {
-                Log::error('Webpay: no fue posible recuperar estado', [
-                    'venta_id' => $venta->id,
-                    'error' => $consultaError->getMessage(),
-                ]);
-
-                return redirect()
-                    ->route('ventas.create')
-                    ->with(
-                        'error',
-                        'No fue posible verificar el resultado de tu pago. '
-                            . 'Contacta a soporte con el folio '
-                            . $venta->folio
-                            . ' antes de intentar pagar nuevamente.'
-                    );
-            }
+            return redirect()->route('webpay.fallo', $venta)
+                ->with('error', 'No fue posible verificar el resultado de tu pago. '
+                    . 'Contacta a soporte con el folio ' . $venta->folio
+                    . ' antes de intentar pagar nuevamente.');
         }
 
         /*
@@ -301,21 +196,16 @@ class WebpayController extends Controller
             * confirmen nuevamente la misma venta.
             */
 
-            $actualizada = \Illuminate\Support\Facades\DB::transaction(
-                function () use ($venta, $response, $cardNumber) {
+            $actualizada = DB::transaction(
+                function () use ($venta, $token, $response, $cardNumber) {
 
                     $registro = Venta::whereKey($venta->id)
                         ->lockForUpdate()
                         ->firstOrFail();
 
-                    if ($registro->estado === 'PAGADA') 
-                    {
+                    if ($registro->webpay_token !== $token ||
+                        !in_array($registro->estado, ['PENDIENTE_PAGO', 'FALLIDA'], true)) {
                         return false;
-                    }
-
-                    if ($registro->estado !== 'PENDIENTE_PAGO') 
-                    {
-                        throw new \RuntimeException('La venta no está pendiente de pago.');
                     }
 
                     $registro->update([
@@ -336,7 +226,9 @@ class WebpayController extends Controller
 
             if (!$actualizada) 
             {
-                return redirect()->route('ventas.show', $venta);
+                return $venta->estado === 'PAGADA'
+                    ? redirect()->route('ventas.show', $venta)
+                    : redirect()->route('webpay.fallo', $venta);
             }
 
             /*
@@ -385,10 +277,18 @@ class WebpayController extends Controller
         */
         if ($status === 'FAILED') 
         {
-            $venta->update([
-                'estado' => 'FALLIDA',
-                'webpay_response_code' => $responseCode,
-            ]);
+            Venta::whereKey($venta->id)
+                ->where('webpay_token', $token)
+                ->where('estado', 'PENDIENTE_PAGO')
+                ->update([
+                    'estado' => 'FALLIDA',
+                    'webpay_response_code' => $responseCode,
+                ]);
+
+            $venta->refresh();
+            if ($venta->estado === 'PAGADA') {
+                return redirect()->route('ventas.show', $venta);
+            }
 
             return redirect()
                 ->route('webpay.fallo', $venta)
@@ -402,7 +302,7 @@ class WebpayController extends Controller
         ]);
 
         return redirect()
-            ->route('ventas.create')
+            ->route('webpay.fallo', $venta)
             ->with(
                 'error',
                 'El pago no pudo confirmarse. '
@@ -412,8 +312,10 @@ class WebpayController extends Controller
             );
     }
 
-    public function fallo(?Venta $venta = null) 
+    public function fallo(?Venta $venta = null): View
     {
+        abort_if($venta?->exists && $venta->cliente_id !== auth()->user()->cliente?->id, 403);
+
         return view('webpay.fallo', compact('venta'));
     }
 }
