@@ -195,7 +195,7 @@
                         </div>
 
                         {{-- FINALIZAR --}}
-                        <div class="col-12 col-md-6">
+                        <div class="col-12 col-md-6 mt-3">
 
                             <a href="{{ route('ventas.create') }}" class="btn btn-success w-100 py-2">
 
