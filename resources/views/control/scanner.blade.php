@@ -638,20 +638,6 @@
 
 
 
-        {{-- NUEVO ESCANEO --}}
-        <div id="accionesScanner" class="text-center mt-4" style="display:none;">
-
-            <button type="button" id="btnNuevoEscaneo" class="btn btn-success px-4 py-2">
-
-                <i class="bi bi-qr-code-scan me-2"></i>
-
-                Escanear otro ticket
-
-            </button>
-
-        </div>
-
-
     </div>
 
 @endsection
@@ -677,15 +663,12 @@
             const estadoScanner =
                 document.getElementById('estadoScanner');
 
-            const acciones =
-                document.getElementById('accionesScanner');
-
-            const btnNuevoEscaneo =
-                document.getElementById('btnNuevoEscaneo');
-
-
+            const pausaEntreTickets = 1000;
+            const tiempoSinQrParaRepetir = 600;
             let procesando = false;
-
+            let ultimoQr = null;
+            let sinLecturaDesde = null;
+            let habilitarLecturasDesde = 0;
             let scannerCamara = null;
 
 
@@ -905,7 +888,9 @@
             function mostrarResultado(data) {
                 resultado.style.display = 'block';
 
-                acciones.style.display = 'block';
+                estadoScanner.textContent = data.ok
+                    ? 'Ticket válido'
+                    : (data.mensaje || 'Revisa el resultado del ticket');
 
                 /*
                  * Después de validar no debe aparecer
@@ -1610,8 +1595,7 @@
 
             async function procesarCodigo(texto) {
 
-                const token =
-                    obtenerToken(texto);
+                const token = texto.startsWith('PRZ1.') ? obtenerToken(texto) : null;
 
                 if (!token) {
 
@@ -1646,13 +1630,50 @@
             |--------------------------------------------------------------------------
             */
 
+            async function leerQr(decodedText) {
+                sinLecturaDesde = null;
+                const qr = decodedText.trim();
+
+                if (!qr || procesando || qr === ultimoQr || performance.now() < habilitarLecturasDesde) {
+                    return;
+                }
+
+                if (qr.startsWith('PRZ1.') && qr.split('.').length !== 3) {
+                    return;
+                }
+
+                ultimoQr = qr;
+                procesando = true;
+                resultado.style.display = 'none';
+                resultado.textContent = '';
+                estadoScanner.textContent = 'Validando ticket…';
+
+                try {
+                    await procesarCodigo(qr);
+                } catch (error) {
+                    console.error('Error procesando ticket:', error);
+                    mostrarResultado({ ok: false, estado: 'ERROR', mensaje: 'No se pudo validar el ticket.' });
+                } finally {
+                    habilitarLecturasDesde = performance.now() + pausaEntreTickets;
+                    procesando = false;
+                }
+            }
+
+            function registrarCuadroSinQr() {
+                const ahora = performance.now();
+                sinLecturaDesde ??= ahora;
+
+                if (ahora - sinLecturaDesde >= tiempoSinQrParaRepetir) {
+                    ultimoQr = null;
+                }
+            }
+
             async function iniciarCamara() {
 
                 /*
                  * Ocultar botones mientras la cámara está funcionando
                  */
                 btnCamara.style.display = 'none';
-                acciones.style.display = 'none';
 
                 /*
                  * Limpiar resultados anteriores
@@ -1661,6 +1682,9 @@
                 resultado.innerHTML = '';
 
                 procesando = false;
+                ultimoQr = null;
+                sinLecturaDesde = null;
+                habilitarLecturasDesde = 0;
 
                 /*
                  * Preparar contenedor
@@ -1784,181 +1808,12 @@
                             }
                         },
 
-                        async function(decodedText) {
-
-                            /*
-                             * Evitar procesar dos veces
-                             */
-
-                            if (procesando) {
-                                return;
-                            }
-
-
-                            const qr =
-                                decodedText.trim();
-
-
-                            console.log(
-                                'QR detectado:',
-                                qr
-                            );
-
-
-                            estadoScanner.innerText =
-                                'QR LEÍDO: ' +
-                                qr.substring(0, 60);
-
-
-                            /*
-                             * Validación inicial del formato
-                             */
-
-                            if (!qr.startsWith('PRZ1.')) {
-
-                                procesando = true;
-
-                                try {
-
-                                    await scannerCamara.stop();
-
-                                } catch (error) {
-
-                                    console.log(
-                                        'No fue necesario detener cámara.'
-                                    );
-                                }
-
-
-                                reader.style.display =
-                                    'none';
-
-                                contenedorScanner.style.display =
-                                    'none';
-
-
-                                mostrarResultado({
-
-                                    ok: false,
-
-                                    estado: 'INVALIDO',
-
-                                    mensaje: 'El código QR no pertenece al sistema de tickets.'
-
-                                });
-
-                                return;
-                            }
-
-
-                            const partes =
-                                qr.split('.');
-
-
-                            if (partes.length !== 3) {
-
-                                console.log(
-                                    'Lectura incompleta o incorrecta. Se ignora.'
-                                );
-
-                                return;
-                            }
-
-
-                            /*
-                             * Bloquear nuevas lecturas
-                             */
-
-                            procesando = true;
-
-
-                            /*
-                             * Detener cámara
-                             */
-
-                            try {
-
-                                await scannerCamara.stop();
-
-                            } catch (error) {
-
-                                console.log(
-                                    'No fue necesario detener cámara.'
-                                );
-                            }
-
-
-                            reader.style.display =
-                                'none';
-
-
-                            /*
-                             * Obtener token
-                             */
-
-                            const token =
-                                obtenerToken(qr);
-
-
-                            if (!token) {
-
-                                contenedorScanner.style.display =
-                                    'none';
-
-
-                                mostrarResultado({
-
-                                    ok: false,
-
-                                    estado: 'INVALIDO',
-
-                                    mensaje: 'El código QR no pertenece al sistema de tickets.'
-
-                                });
-
-                                return;
-                            }
-
-
-                            /*
-                            |--------------------------------------------------------------------------
-                            | ONLINE
-                            |--------------------------------------------------------------------------
-                            */
-
-                            if (navigator.onLine) {
-
-                                contenedorScanner.style.display =
-                                    'none';
-
-                                await procesarTicketOnline(qr);
-
-                            }
-
-                            /*
-                            |--------------------------------------------------------------------------
-                            | OFFLINE
-                            |--------------------------------------------------------------------------
-                            */
-                            else {
-
-                                /*
-                                 * ticket-offline.js utiliza
-                                 * #estadoScanner para mostrar el resultado.
-                                 */
-
-                                contenedorScanner.style.display =
-                                    'block';
-
-                                await procesarTicketOffline(qr);
-
-                            }
-                        }
-
+                        leerQr,
+                        registrarCuadroSinQr
                     );
 
 
-                    if (!procesando) {
+                    if (!procesando && habilitarLecturasDesde === 0) {
                         estadoScanner.innerText = 'Apunta la cámara al código QR.';
                     }
 
@@ -2016,21 +1871,6 @@
             document.addEventListener('click', habilitarSonidoTicket, { once: true, capture: true });
             btnCamara.addEventListener('click', solicitarCamara);
             void solicitarCamara();
-
-            /*
-            |--------------------------------------------------------------------------
-            | ESCANEAR OTRO TICKET
-            |--------------------------------------------------------------------------
-            */
-
-            btnNuevoEscaneo.addEventListener(
-                'click',
-                async function() {
-
-                    await solicitarCamara();
-
-                }
-            );
 
         });
 
