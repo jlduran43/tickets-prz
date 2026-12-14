@@ -92,7 +92,7 @@ class LoginController extends Controller
         {
 
             return redirect()
-                ->route('control.index');
+                ->route('control.scanner');
         }
 
         /*

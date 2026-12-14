@@ -621,7 +621,7 @@
                 <div id="reader" class="mx-auto" style="max-width:500px;"></div>
 
 
-                <div id="estadoScanner" class="text-center text-muted mt-3">
+                <div id="estadoScanner" class="text-center text-muted mt-3" role="status">
 
                     Selecciona una opción para comenzar.
 
@@ -1674,7 +1674,7 @@
                 reader.innerHTML = '';
 
                 estadoScanner.innerText =
-                    'Apunta la cámara al código QR.';
+                    'Iniciando cámara…';
 
 
                 /*
@@ -1714,17 +1714,12 @@
                  * Comprobar que la librería del scanner
                  * realmente esté disponible.
                  */
-                if (typeof Html5Qrcode === 'undefined') {
-
-                    throw new Error(
-                        'HTML5_QRCODE_NO_CARGADO'
-                    );
-                }
-
-                scannerCamara =
-                    new Html5Qrcode('reader');
-
                 try {
+                    if (typeof Html5Qrcode === 'undefined') {
+                        throw new Error('HTML5_QRCODE_NO_CARGADO');
+                    }
+
+                    scannerCamara = new Html5Qrcode('reader');
 
                     const cameras =
                         await Html5Qrcode.getCameras();
@@ -1963,6 +1958,10 @@
                     );
 
 
+                    if (!procesando) {
+                        estadoScanner.innerText = 'Apunta la cámara al código QR.';
+                    }
+
                 } catch (error) {
 
                     console.error(
@@ -1991,45 +1990,32 @@
                 }
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | BOTÓN USAR CÁMARA
-            |--------------------------------------------------------------------------
-            */
+            let iniciandoCamara = false;
 
-            if (btnCamara) {
+            async function solicitarCamara() {
+                if (iniciandoCamara || scannerCamara?.isScanning) {
+                    return;
+                }
 
-                btnCamara.addEventListener(
-                    'click',
-                    async function() {
+                iniciandoCamara = true;
 
-                        console.log(
-                            'Botón Usar cámara presionado'
-                        );
-
-                        habilitarSonidoTicket();
-
-                        try {
-
-                            await iniciarCamara();
-
-                        } catch (error) {
-
-                            console.error(
-                                'Error general iniciando scanner:',
-                                error
-                            );
-
-                            estadoScanner.innerText =
-                                'Error iniciando lector QR: ' +
-                                (error.message ?? error);
-
-                        }
-
+                try {
+                    if (await verificarAccesoControlOffline()) {
+                        await iniciarCamara();
                     }
-                );
-
+                } catch (error) {
+                    console.error('Error iniciando el lector QR:', error);
+                    contenedorScanner.style.display = 'block';
+                    estadoScanner.innerText = 'No fue posible iniciar el lector QR. Intenta nuevamente.';
+                    btnCamara.style.display = 'block';
+                } finally {
+                    iniciandoCamara = false;
+                }
             }
+
+            document.addEventListener('click', habilitarSonidoTicket, { once: true, capture: true });
+            btnCamara.addEventListener('click', solicitarCamara);
+            void solicitarCamara();
 
             /*
             |--------------------------------------------------------------------------
@@ -2041,23 +2027,7 @@
                 'click',
                 async function() {
 
-                    habilitarSonidoTicket();
-
-                    /*
-                     * Ocultar resultado anterior
-                     */
-                    resultado.style.display = 'none';
-                    resultado.innerHTML = '';
-
-                    acciones.style.display = 'none';
-
-                    procesando = false;
-
-
-                    /*
-                     * Reiniciar directamente la cámara
-                     */
-                    await iniciarCamara();
+                    await solicitarCamara();
 
                 }
             );
@@ -2673,15 +2643,6 @@ ${JSON.stringify(
             }
         }
 
-
-        document.addEventListener(
-            'DOMContentLoaded',
-            async function() {
-
-                await verificarAccesoControlOffline();
-
-            }
-        );
 
         async function mostrarUsuarioOffline() {
 

@@ -11,8 +11,9 @@
                 IMAGEN IZQUIERDA
             ====================================================== --}}
 
-            <div class="col-lg-6 d-none d-lg-flex hero-column">
-                <img src="{{ asset('images/parque-login.png') }}" alt="Parque Pedro del Río Zañartu" class="hero-image">
+            <div class="col-lg-6 col-12 order-last order-lg-first hero-column">
+                <img src="{{ asset('images/parque-login.png') }}" alt="Parque Pedro del Río Zañartu"
+                    class="hero-image" width="1181" height="1331">
             </div>
 
             {{-- =====================================================

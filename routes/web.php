@@ -68,7 +68,7 @@ Route::get('/', function () {
 
     if ($usuario->rol === 'CONTROL') {
         return redirect()
-            ->route('control.index');
+            ->route('control.scanner');
     }
 
     /*
