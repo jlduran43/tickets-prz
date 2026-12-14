@@ -298,6 +298,12 @@ body {
     }
 }
 
+@media (max-width: 767.98px), (max-height: 500px) and (pointer: coarse) {
+    .login-page > .hero-column {
+        display: none;
+    }
+}
+
 @media (max-width: 576px) {
 
     .login-card {
