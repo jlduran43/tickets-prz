@@ -11,6 +11,7 @@
         "endroid/qr-code": "^6.0",
         "freshwork/chilean-bundle": "^3.0",
         "laravel/framework": "^13.17",
+        "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
         "transbank/transbank-sdk": "^5.1"
     },
