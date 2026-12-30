@@ -290,14 +290,6 @@ document.addEventListener('DOMContentLoaded', function () {
 const emailInput = document.getElementById('email');
 const emailFeedback = document.getElementById('email-feedback');
 
-let emailTimeout = null;
-
-function validarFormatoEmail(email) {
-    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    return regex.test(email);
-}
-
 function limpiarEstadoEmail() {
     emailInput.classList.remove('is-valid', 'is-invalid');
 
@@ -329,97 +321,24 @@ function marcarEmailInvalido(mensaje) {
     }
 }
 
-async function comprobarEmail(email) {
-    try {
-        const response = await fetch(`/validar-email?email=${encodeURIComponent(email)}`);
-
-        if (!response.ok) {
-            throw new Error('No se pudo validar el correo.');
-        }
-
-        const data = await response.json();
-
-        if (data.existe) {
-            marcarEmailInvalido('Este correo electrónico ya se encuentra registrado.');
-
-        } else {
-            marcarEmailValido('Correo disponible');
-        }
-
-    } catch (error) {
-        console.error('Error validando correo:', error);
-
-        limpiarEstadoEmail();
-    }
-}
-
 if (emailInput) {
-    emailInput.addEventListener(
-        'input',
-        function () {
-            clearTimeout(emailTimeout);
+    function validarEmail() {
+        limpiarEstadoEmail();
 
-            const email = this.value.trim();
-
-            /*
-             * Vacío
-             */
-
-            if (!email) {
-
-                limpiarEstadoEmail();
-
-                return;
-            }
-
-            /*
-             * Formato incorrecto
-             */
-
-            if (!validarFormatoEmail(email)) {
-                marcarEmailInvalido('Ingresa un correo electrónico válido.');
-
-                return;
-            }
-
-            /*
-             * Formato válido.
-             * Esperamos un poco antes de consultar
-             * la BD para no hacer una petición
-             * por cada tecla.
-             */
-
-            limpiarEstadoEmail();
-
-            if (emailFeedback) {
-                emailFeedback.className = 'small mt-1 text-muted';
-
-                emailFeedback.textContent = 'Verificando correo...';
-            }
-
-            emailTimeout = setTimeout(
-                function () {
-                    comprobarEmail(email);
-                },
-                500
-            );
+        if (!emailInput.value.trim()) {
+            return;
         }
-    );
 
-    /*
-     * Si viene old('email')
-     */
-
-    if (emailInput.value) {
-        const email = emailInput.value.trim();
-
-        if (validarFormatoEmail(email)) {
-            comprobarEmail(email);
-
-        } else {
+        if (emailInput.validity.typeMismatch) {
             marcarEmailInvalido('Ingresa un correo electrónico válido.');
+            return;
         }
+
+        marcarEmailValido('Formato de correo válido');
     }
+
+    emailInput.addEventListener('input', validarEmail);
+    validarEmail();
 }
 
 /*

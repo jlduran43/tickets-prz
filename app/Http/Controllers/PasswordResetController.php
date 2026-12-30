@@ -21,7 +21,7 @@ class PasswordResetController extends Controller
     /**
      * Enviar enlace de recuperación
      */
-    public function email(Request $request)
+    public function email(Request $request): \Illuminate\Http\RedirectResponse
     {
         $request->validate(
             [
@@ -33,13 +33,9 @@ class PasswordResetController extends Controller
             ]
         );
 
-        $status = Password::sendResetLink($request->only('email'));
+        Password::sendResetLink($request->only('email'));
 
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('status', __($status))
-            : back()->withErrors([
-                'email' => 'No encontramos un usuario registrado con ese correo.',
-            ]);
+        return back()->with('status', 'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.');
     }
 
     /**
@@ -86,7 +82,7 @@ class PasswordResetController extends Controller
         return $status === Password::PASSWORD_RESET
             ? redirect()->route('login')->with('status', 'Tu contraseña fue restablecida correctamente.')
             : back()->withErrors([
-                'email' => [__($status)],
+                'email' => 'El enlace no es válido o ha expirado. Solicita uno nuevo.',
             ]);
     }
 }

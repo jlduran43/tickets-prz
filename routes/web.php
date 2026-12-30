@@ -10,7 +10,6 @@ use App\Http\Controllers\WebpayController;
 use App\Http\Controllers\ControlController;
 
 use App\Models\Comuna;
-use App\Models\User;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -122,36 +121,6 @@ Route::middleware('guest')->group(function () {
         '/registro',
         [RegistroClienteController::class, 'store']
     )->name('registro.store');
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Validación de correo disponible
-    |--------------------------------------------------------------------------
-    */
-
-    Route::get('/validar-email', function (Request $request) {
-
-        $email = strtolower(
-            trim(
-                $request->query('email', '')
-            )
-        );
-
-        if ($email === '') {
-
-            return response()->json([
-                'existe' => false,
-            ]);
-        }
-
-        return response()->json([
-            'existe' => User::where(
-                'email',
-                $email
-            )->exists(),
-        ]);
-    })->name('validar.email');
 
 
     /*

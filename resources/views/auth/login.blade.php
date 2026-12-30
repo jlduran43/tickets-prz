@@ -67,7 +67,7 @@
 
                                 <div class="flex-grow-1">
 
-                                    <strong>¡Operación exitosa!</strong>
+                                    <strong>{{ session('registro_recibido') ? 'Solicitud recibida' : '¡Operación exitosa!' }}</strong>
 
                                     <div class="mt-1">
                                         {{ session('status') ?? session('success') }}

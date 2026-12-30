@@ -6,7 +6,8 @@ use App\Models\User;
 use App\Models\Cliente;
 use App\Models\Region;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Rules\RutChileno;
@@ -21,7 +22,7 @@ class RegistroClienteController extends Controller
         return view('auth.registro-cliente', compact('regiones'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         // LIMPIAR TELÉFONO CHILENO
 
@@ -45,7 +46,6 @@ class RegistroClienteController extends Controller
                     'required',
                     'string',
                     'max:20',
-                    'unique:clientes,rut',
                     new RutChileno(),
                 ],
 
@@ -53,7 +53,6 @@ class RegistroClienteController extends Controller
                     'required',
                     'email',
                     'max:255',
-                    'unique:users,email',
                 ],
 
                 'telefono' => [
@@ -80,12 +79,10 @@ class RegistroClienteController extends Controller
                 ]
             ],
             [
-                'rut.unique' => 'Este RUT ya se encuentra registrado.',
                 'rut.required' => 'El RUT es obligatorio.',
 
                 'email.required' => 'El correo electrónico es obligatorio.',
                 'email.email' => 'Ingresa un correo electrónico válido.',
-                'email.unique' => 'Este correo electrónico ya se encuentra registrado.',
 
                 'password.required' => 'La contraseña es obligatoria.',
                 'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
@@ -110,30 +107,43 @@ class RegistroClienteController extends Controller
             $telefonoNormalizado = '+56' . $telefono;
         }
 
-        $user = DB::transaction(function () use ($request, $telefonoNormalizado) 
-        {
-            $user = User::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
-                'rol' => 'CLIENTE',
-            ]);
+        try {
+            $user = DB::transaction(function () use ($request, $telefonoNormalizado) {
+                $user = User::create([
+                    'name' => $request->name,
+                    'email' => $request->email,
+                    'password' => Hash::make($request->password),
+                    'rol' => 'CLIENTE',
+                ]);
 
-            Cliente::create([
-                'user_id' => $user->id,
-                'rut' => $request->rut,
-                'telefono' => $telefonoNormalizado,
-                'region_id' => $request->region_id,
-                'comuna_id' => $request->comuna_id,
-            ]);
+                Cliente::create([
+                    'user_id' => $user->id,
+                    'rut' => $request->rut,
+                    'telefono' => $telefonoNormalizado,
+                    'region_id' => $request->region_id,
+                    'comuna_id' => $request->comuna_id,
+                ]);
 
-            return $user;
-        });
+                return $user;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! User::where('email', $request->email)->exists() && ! Cliente::where('rut', $request->rut)->exists()) {
+                throw $exception;
+            }
+
+            return $this->respuestaRegistro();
+        }
 
         event(new Registered($user));
 
-        Auth::login($user);
+        return $this->respuestaRegistro();
+    }
 
-        return redirect()->route('verification.notice');
+    private function respuestaRegistro(): RedirectResponse
+    {
+        return redirect()->route('login')->with('registro_recibido', true)->with(
+            'status',
+            'Si se creó tu cuenta, recibirás un correo de verificación. Si ya tienes una cuenta, inicia sesión o recupera tu contraseña.'
+        );
     }
 }
