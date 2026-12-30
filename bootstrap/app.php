@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void 
     {
+        $middleware->web(append: [\App\Http\Middleware\EnsureActiveAccount::class]);
+
         $middleware->validateCsrfTokens(except: [
             'webpay/retorno',
             'control/sincronizar-offline-dispositivo',

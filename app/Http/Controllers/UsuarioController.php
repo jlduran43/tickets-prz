@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -148,8 +149,24 @@ class UsuarioController extends Controller
                 ->with('error', 'No puedes desactivar tu propio usuario.');
         }
 
-        $usuario->activo = !$usuario->activo;
-        $usuario->save();
+        DB::transaction(function () use ($usuario): void {
+            $usuario->refreshForUpdate();
+            $usuario->activo = ! $usuario->activo;
+
+            if (! $usuario->activo) {
+                $usuario->setRememberToken(null);
+                $usuario->tokens()->delete();
+
+                if (config('session.driver') === 'database') {
+                    DB::connection(config('session.connection'))
+                        ->table(config('session.table'))
+                        ->where('user_id', $usuario->id)
+                        ->delete();
+                }
+            }
+
+            $usuario->save();
+        });
 
         $mensaje = $usuario->activo
             ? 'Usuario activado correctamente.'
