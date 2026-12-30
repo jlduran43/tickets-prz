@@ -397,7 +397,7 @@ function mostrarTicketValido(payload)
                             </div>
 
                             <div class="info-value">
-                                ${payload.folio ?? '-'}
+                                <span data-folio-ticket></span>
                             </div>
 
                         </div>
@@ -420,6 +420,8 @@ function mostrarTicketValido(payload)
     {
         reproducirSonidoTicketValido();
     }
+
+    document.querySelector('#estadoScanner [data-folio-ticket]').textContent = payload.folio ?? '-';
 
     mostrarBotonNuevoEscaneo();
 }
@@ -481,7 +483,7 @@ function mostrarTicketUtilizado(payload)
                             </div>
 
                             <div class="info-value">
-                                ${payload.folio ?? '-'}
+                                <span data-folio-ticket></span>
                             </div>
 
                         </div>
@@ -504,6 +506,8 @@ function mostrarTicketUtilizado(payload)
     {
         reproducirSonidoTicketUtilizado();
     }
+
+    document.querySelector('#estadoScanner [data-folio-ticket]').textContent = payload.folio ?? '-';
 
     mostrarBotonNuevoEscaneo();
 }
@@ -589,7 +593,7 @@ function mostrarTicketInvalido(mensaje)
                     </h2>
 
                     <p class="ticket-state-description">
-                        ${mensaje ?? 'El código QR no corresponde a un ticket válido.'}
+                        <span data-mensaje-ticket></span>
                     </p>
 
                     <div class="status-box invalid">
@@ -634,6 +638,9 @@ function mostrarTicketInvalido(mensaje)
     {
         reproducirSonidoTicketUtilizado();
     }
+
+    document.querySelector('#estadoScanner [data-mensaje-ticket]').textContent =
+        mensaje ?? 'El código QR no corresponde a un ticket válido.';
 
     mostrarBotonNuevoEscaneo();
 }

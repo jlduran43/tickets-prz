@@ -1,10 +1,12 @@
-const CACHE_NAME = 'prz-scanner-v24';
+const CACHE_NAME = 'prz-scanner-v25';
 
 const OFFLINE_FILES = [
     '/offline/ticket_public.pem',
     '/offline/offline_auth_public.pem',
 
-    '/js/ticket-offline.js?v=23',
+    '/js/ticket-offline.js?v=25',
+    '/js/ticket-offline.js?v=26',
+    '/js/offline-auth.js?v=24',
     '/js/html5-qrcode.min.js',
     '/js/offline-auth.js',
 

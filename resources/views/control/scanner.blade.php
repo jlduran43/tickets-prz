@@ -646,7 +646,7 @@
 
     <script src="{{ asset('js/html5-qrcode.min.js') }}"></script>
     <script src="{{ asset('js/offline-auth.js') }}?v=24"></script>
-    <script src="{{ asset('js/ticket-offline.js') }}?v=25"></script>
+    <script src="{{ asset('js/ticket-offline.js') }}?v=26"></script>
     <script src="{{ asset('js/ticket-sounds.js') }}?v=6"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
@@ -885,6 +885,12 @@
             |--------------------------------------------------------------------------
             */
 
+            function textoHtml(valor) {
+                const texto = document.createElement('span');
+                texto.textContent = valor;
+                return texto.innerHTML;
+            }
+
             function mostrarResultado(data) {
                 resultado.style.display = 'block';
 
@@ -984,7 +990,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.folio ?? '-'}
+                                    <span data-campo-ticket="folio"></span>
                                 </div>
 
                             </div>
@@ -997,7 +1003,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.visitante ?? '-'}
+                                    <span data-campo-ticket="visitante"></span>
                                 </div>
 
                             </div>
@@ -1010,7 +1016,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.rut ?? '-'}
+                                    <span data-campo-ticket="rut"></span>
                                 </div>
 
                             </div>
@@ -1023,7 +1029,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.personas ?? '-'}
+                                    <span data-campo-ticket="personas"></span>
                                 </div>
 
                             </div>
@@ -1036,7 +1042,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.validada_at ?? '-'}
+                                    <span data-campo-ticket="validada_at"></span>
                                 </div>
 
                             </div>
@@ -1053,6 +1059,7 @@
 
             `;
 
+                    completarResultado(data);
                     return;
                 }
 
@@ -1150,7 +1157,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.folio ?? '-'}
+                                    <span data-campo-ticket="folio"></span>
                                 </div>
 
                             </div>
@@ -1163,7 +1170,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.visitante ?? '-'}
+                                    <span data-campo-ticket="visitante"></span>
                                 </div>
 
                             </div>
@@ -1176,7 +1183,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.validada_at ?? '-'}
+                                    <span data-campo-ticket="validada_at"></span>
                                 </div>
 
                             </div>
@@ -1193,6 +1200,7 @@
 
             `;
 
+                    completarResultado(data);
                     return;
                 }
 
@@ -1281,7 +1289,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.folio ?? '-'}
+                                    <span data-campo-ticket="folio"></span>
                                 </div>
 
                             </div>
@@ -1294,7 +1302,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.visitante ?? '-'}
+                                    <span data-campo-ticket="visitante"></span>
                                 </div>
 
                             </div>
@@ -1307,7 +1315,7 @@
                                 </div>
 
                                 <div class="info-value">
-                                    ${data.vencimiento ?? '-'}
+                                    <span data-campo-ticket="vencimiento"></span>
                                 </div>
 
                             </div>
@@ -1324,6 +1332,7 @@
 
             `;
 
+                    completarResultado(data);
                     return;
                 }
 
@@ -1359,8 +1368,7 @@
 
                     <p class="ticket-state-description">
 
-                        ${data.mensaje ??
-                            'El código QR no corresponde a un ticket válido.'}
+                        <span data-campo-ticket="mensaje"></span>
 
                     </p>
 
@@ -1399,6 +1407,17 @@
             </div>
 
         `;
+                completarResultado(data);
+            }
+
+            function completarResultado(data) {
+                for (const campo of resultado.querySelectorAll('[data-campo-ticket]')) {
+                    const nombre = campo.dataset.campoTicket;
+                    const defecto = nombre === 'mensaje'
+                        ? 'El código QR no corresponde a un ticket válido.'
+                        : '-';
+                    campo.textContent = data[nombre] ?? defecto;
+                }
             }
 
 
@@ -1966,7 +1985,7 @@
                         <div class="card-body">
 
                             <strong>Base:</strong>
-                            ${baseInfo.name}
+                            ${textoHtml(baseInfo.name)}
 
                             <div
                                 id="db-${baseInfo.name.replace(/[^a-zA-Z0-9]/g, '-')}"
@@ -2000,7 +2019,7 @@
                     contenedor.innerHTML = `
                 <div class="alert alert-danger">
                     Error IndexedDB:
-                    ${error.message}
+                    ${textoHtml(error.message)}
                 </div>
             `;
                 }
@@ -2071,7 +2090,7 @@
 
                         html += `
                     <li>
-                        ${almacen}
+                        ${textoHtml(almacen)}
                     </li>
                 `;
                     });
@@ -2130,11 +2149,7 @@
                                     resultado += `
                                 <pre class="bg-light p-2 mt-2"
                                      style="white-space:pre-wrap;">
-${JSON.stringify(
-    registros,
-    null,
-    2
-)}
+${textoHtml(JSON.stringify(registros, null, 2))}
                                 </pre>
                             `;
                                 }
@@ -2365,7 +2380,7 @@ ${JSON.stringify(
                     resultado.innerHTML =
                         `
                     <div class="alert alert-danger">
-                        ${error.message}
+                        ${textoHtml(error.message)}
                     </div>
                     `;
                 }
@@ -2510,9 +2525,9 @@ ${JSON.stringify(
                 `
         <strong>Modo offline</strong>
         <br>
-        Usuario: ${sesion.name}
+        Usuario: ${textoHtml(sesion.name)}
         <br>
-        ${sesion.email}
+        ${textoHtml(sesion.email)}
         `;
         }
 
